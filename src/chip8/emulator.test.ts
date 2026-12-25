@@ -52,6 +52,15 @@ describe('Emulator.tick', () => {
     const emu = new Emulator(new Cpu(), new FakeRenderer());
     expect(emu.isRunning).toBe(false);
   });
+
+  it('clamps the speed to at least one cycle per frame', () => {
+    const emu = new Emulator(new Cpu(), new FakeRenderer(), { cyclesPerFrame: 7 });
+    expect(emu.speed).toBe(7);
+    emu.setCyclesPerFrame(0);
+    expect(emu.speed).toBe(1);
+    emu.setCyclesPerFrame(25);
+    expect(emu.speed).toBe(25);
+  });
 });
 
 describe('interactive demo program', () => {
