@@ -1,6 +1,6 @@
 // The CHIP-8 CPU: machine state (memory, registers, timers, display, keypad),
-// its setup operations (reset, ROM/font loading), and the fetch-decode-execute
-// cycle. This phase implements the core opcodes; the rest arrive next.
+// its setup operations (reset, ROM/font loading), and the full fetch-decode-
+// execute cycle implementing the complete CHIP-8 instruction set.
 import {
   MEMORY_SIZE,
   REGISTER_COUNT,
@@ -16,35 +16,33 @@ import {
 const DISPLAY_SIZE = DISPLAY_WIDTH * DISPLAY_HEIGHT;
 const MAX_ROM_SIZE = MEMORY_SIZE - PROGRAM_START;
 const ADDRESS_MASK = 0x0fff;
+const FONT_BYTES_PER_GLYPH = 5;
+
+/** A source of random bytes (0..255), injectable for deterministic tests. */
+export type RandomByte = () => number;
+
+const defaultRandom: RandomByte = () => Math.floor(Math.random() * 256);
 
 export class Cpu {
-  /** 4 KB of addressable memory. */
   readonly memory = new Uint8Array(MEMORY_SIZE);
-  /** General-purpose 8-bit registers V0..VF (VF doubles as a flag). */
   readonly v = new Uint8Array(REGISTER_COUNT);
-  /** Call stack of return addresses. */
   readonly stack = new Uint16Array(STACK_SIZE);
-  /** Monochrome framebuffer, one byte per pixel (0 or 1), row-major. */
   readonly display = new Uint8Array(DISPLAY_SIZE);
-  /** Pressed state of each of the 16 keypad keys (0 or 1). */
   readonly keys = new Uint8Array(KEY_COUNT);
 
-  /** Index register, used to point at memory addresses (12-bit). */
   i = 0;
-  /** Program counter: address of the next instruction. */
   pc = PROGRAM_START;
-  /** Stack pointer: index of the next free stack slot. */
   sp = 0;
-  /** Delay timer, counts down at 60 Hz while non-zero. */
   delayTimer = 0;
-  /** Sound timer, counts down at 60 Hz; a beep plays while it is non-zero. */
   soundTimer = 0;
 
-  constructor() {
+  private readonly random: RandomByte;
+
+  constructor(random: RandomByte = defaultRandom) {
+    this.random = random;
     this.reset();
   }
 
-  /** Restores the machine to its power-on state and reloads the font. */
   reset(): void {
     this.memory.fill(0);
     this.v.fill(0);
@@ -59,15 +57,10 @@ export class Cpu {
     this.loadFont();
   }
 
-  /** Clears the display buffer to all-off. */
   clearDisplay(): void {
     this.display.fill(0);
   }
 
-  /**
-   * Loads a program ROM into memory starting at {@link PROGRAM_START}. Throws if
-   * the ROM is too large to fit in the available memory.
-   */
   loadRom(rom: Uint8Array): void {
     if (rom.length > MAX_ROM_SIZE) {
       throw new Error(`ROM too large: ${rom.length} bytes exceeds the ${MAX_ROM_SIZE}-byte limit`);
@@ -75,7 +68,6 @@ export class Cpu {
     this.memory.set(rom, PROGRAM_START);
   }
 
-  /** Decrements the delay and sound timers by one, stopping at zero. Call at 60 Hz. */
   decrementTimers(): void {
     if (this.delayTimer > 0) {
       this.delayTimer--;
@@ -91,7 +83,6 @@ export class Cpu {
     this.execute(opcode);
   }
 
-  /** Reads the 16-bit instruction at PC (big-endian) and advances PC by two. */
   private fetch(): number {
     const high = this.memory[this.pc & ADDRESS_MASK];
     const low = this.memory[(this.pc + 1) & ADDRESS_MASK];
@@ -99,7 +90,6 @@ export class Cpu {
     return (high << 8) | low;
   }
 
-  /** Decodes and executes a single opcode. */
   private execute(opcode: number): void {
     const nnn = opcode & 0x0fff;
     const nn = opcode & 0x00ff;
@@ -109,34 +99,189 @@ export class Cpu {
 
     switch (opcode & 0xf000) {
       case 0x0000:
-        if (opcode === 0x00e0) {
-          this.clearDisplay();
-        } else if (opcode === 0x00ee) {
-          this.ret();
-        } else {
-          this.unknown(opcode);
-        }
+        if (opcode === 0x00e0) this.clearDisplay();
+        else if (opcode === 0x00ee) this.ret();
+        else this.unknown(opcode);
         break;
-      case 0x1000: // 1NNN: jump to NNN
+      case 0x1000:
         this.pc = nnn;
         break;
-      case 0x2000: // 2NNN: call subroutine at NNN
+      case 0x2000:
         this.call(nnn);
         break;
-      case 0x6000: // 6XNN: set VX = NN
+      case 0x3000: // 3XNN: skip if VX == NN
+        this.skipIf(this.v[x] === nn);
+        break;
+      case 0x4000: // 4XNN: skip if VX != NN
+        this.skipIf(this.v[x] !== nn);
+        break;
+      case 0x5000: // 5XY0: skip if VX == VY
+        if (n !== 0) this.unknown(opcode);
+        else this.skipIf(this.v[x] === this.v[y]);
+        break;
+      case 0x6000:
         this.v[x] = nn;
         break;
-      case 0x7000: // 7XNN: add NN to VX (wraps, no carry flag)
+      case 0x7000:
         this.v[x] = (this.v[x] + nn) & 0xff;
         break;
-      case 0xa000: // ANNN: set I = NNN
+      case 0x8000:
+        this.executeArithmetic(opcode, x, y, n);
+        break;
+      case 0x9000: // 9XY0: skip if VX != VY
+        if (n !== 0) this.unknown(opcode);
+        else this.skipIf(this.v[x] !== this.v[y]);
+        break;
+      case 0xa000:
         this.i = nnn;
         break;
-      case 0xd000: // DXYN: draw sprite
+      case 0xb000: // BNNN: jump to NNN + V0
+        this.pc = (nnn + this.v[0]) & ADDRESS_MASK;
+        break;
+      case 0xc000: // CXNN: VX = random & NN
+        this.v[x] = this.random() & nn;
+        break;
+      case 0xd000:
         this.drawSprite(x, y, n);
+        break;
+      case 0xe000:
+        this.executeKeyOp(opcode, x);
+        break;
+      case 0xf000:
+        this.executeMisc(opcode, x);
         break;
       default:
         this.unknown(opcode);
+    }
+  }
+
+  private executeArithmetic(opcode: number, x: number, y: number, n: number): void {
+    switch (n) {
+      case 0x0: // VX = VY
+        this.v[x] = this.v[y];
+        break;
+      case 0x1: // VX |= VY
+        this.v[x] = this.v[x] | this.v[y];
+        break;
+      case 0x2: // VX &= VY
+        this.v[x] = this.v[x] & this.v[y];
+        break;
+      case 0x3: // VX ^= VY
+        this.v[x] = this.v[x] ^ this.v[y];
+        break;
+      case 0x4: {
+        // VX += VY, VF = carry
+        const sum = this.v[x] + this.v[y];
+        this.v[x] = sum & 0xff;
+        this.v[0xf] = sum > 0xff ? 1 : 0;
+        break;
+      }
+      case 0x5: {
+        // VX -= VY, VF = 1 if no borrow (VX >= VY)
+        const noBorrow = this.v[x] >= this.v[y] ? 1 : 0;
+        this.v[x] = (this.v[x] - this.v[y]) & 0xff;
+        this.v[0xf] = noBorrow;
+        break;
+      }
+      case 0x6: {
+        // VX >>= 1, VF = shifted-out bit
+        const lsb = this.v[x] & 1;
+        this.v[x] = this.v[x] >> 1;
+        this.v[0xf] = lsb;
+        break;
+      }
+      case 0x7: {
+        // VX = VY - VX, VF = 1 if no borrow (VY >= VX)
+        const noBorrow = this.v[y] >= this.v[x] ? 1 : 0;
+        this.v[x] = (this.v[y] - this.v[x]) & 0xff;
+        this.v[0xf] = noBorrow;
+        break;
+      }
+      case 0xe: {
+        // VX <<= 1, VF = shifted-out bit
+        const msb = (this.v[x] >> 7) & 1;
+        this.v[x] = (this.v[x] << 1) & 0xff;
+        this.v[0xf] = msb;
+        break;
+      }
+      default:
+        this.unknown(opcode);
+    }
+  }
+
+  private executeKeyOp(opcode: number, x: number): void {
+    const key = this.v[x] & 0x0f;
+    switch (opcode & 0x00ff) {
+      case 0x9e: // EX9E: skip if key VX is pressed
+        this.skipIf(this.keys[key] === 1);
+        break;
+      case 0xa1: // EXA1: skip if key VX is not pressed
+        this.skipIf(this.keys[key] === 0);
+        break;
+      default:
+        this.unknown(opcode);
+    }
+  }
+
+  private executeMisc(opcode: number, x: number): void {
+    switch (opcode & 0x00ff) {
+      case 0x07: // FX07: VX = delay timer
+        this.v[x] = this.delayTimer;
+        break;
+      case 0x0a: // FX0A: wait for a key press, store it in VX
+        this.waitForKey(x);
+        break;
+      case 0x15: // FX15: delay timer = VX
+        this.delayTimer = this.v[x];
+        break;
+      case 0x18: // FX18: sound timer = VX
+        this.soundTimer = this.v[x];
+        break;
+      case 0x1e: // FX1E: I += VX
+        this.i = (this.i + this.v[x]) & 0xffff;
+        break;
+      case 0x29: // FX29: I = address of font glyph for digit VX
+        this.i = FONT_START + (this.v[x] & 0x0f) * FONT_BYTES_PER_GLYPH;
+        break;
+      case 0x33: // FX33: store BCD of VX at I, I+1, I+2
+        this.storeBcd(x);
+        break;
+      case 0x55: // FX55: store V0..VX into memory at I
+        for (let k = 0; k <= x; k++) {
+          this.memory[(this.i + k) & ADDRESS_MASK] = this.v[k];
+        }
+        break;
+      case 0x65: // FX65: load V0..VX from memory at I
+        for (let k = 0; k <= x; k++) {
+          this.v[k] = this.memory[(this.i + k) & ADDRESS_MASK];
+        }
+        break;
+      default:
+        this.unknown(opcode);
+    }
+  }
+
+  private waitForKey(x: number): void {
+    for (let k = 0; k < KEY_COUNT; k++) {
+      if (this.keys[k] === 1) {
+        this.v[x] = k;
+        return;
+      }
+    }
+    // No key down: rewind PC so this instruction runs again next cycle.
+    this.pc = (this.pc - 2) & ADDRESS_MASK;
+  }
+
+  private storeBcd(x: number): void {
+    const value = this.v[x];
+    this.memory[this.i & ADDRESS_MASK] = Math.floor(value / 100);
+    this.memory[(this.i + 1) & ADDRESS_MASK] = Math.floor(value / 10) % 10;
+    this.memory[(this.i + 2) & ADDRESS_MASK] = value % 10;
+  }
+
+  private skipIf(condition: boolean): void {
+    if (condition) {
+      this.pc = (this.pc + 2) & ADDRESS_MASK;
     }
   }
 
@@ -157,12 +302,6 @@ export class Cpu {
     this.pc = this.stack[this.sp];
   }
 
-  /**
-   * DXYN: draws an N-byte sprite from memory at I at coordinates (VX, VY) by
-   * XOR-ing it onto the display. The starting position wraps around the screen;
-   * pixels past an edge are clipped. VF is set to 1 if any lit pixel is turned
-   * off (a collision), otherwise 0.
-   */
   private drawSprite(x: number, y: number, height: number): void {
     const startX = this.v[x] % DISPLAY_WIDTH;
     const startY = this.v[y] % DISPLAY_HEIGHT;
@@ -171,22 +310,13 @@ export class Cpu {
     for (let row = 0; row < height; row++) {
       const spriteByte = this.memory[(this.i + row) & ADDRESS_MASK];
       const py = startY + row;
-      if (py >= DISPLAY_HEIGHT) {
-        break;
-      }
+      if (py >= DISPLAY_HEIGHT) break;
       for (let col = 0; col < 8; col++) {
-        const spritePixel = (spriteByte >> (7 - col)) & 1;
-        if (spritePixel === 0) {
-          continue;
-        }
+        if (((spriteByte >> (7 - col)) & 1) === 0) continue;
         const px = startX + col;
-        if (px >= DISPLAY_WIDTH) {
-          continue;
-        }
+        if (px >= DISPLAY_WIDTH) continue;
         const index = py * DISPLAY_WIDTH + px;
-        if (this.display[index] === 1) {
-          this.v[0xf] = 1;
-        }
+        if (this.display[index] === 1) this.v[0xf] = 1;
         this.display[index] ^= 1;
       }
     }
