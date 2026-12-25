@@ -6,7 +6,7 @@ through a pull request.
 
 - [x] Phase 0 - Foundation: tooling (Vite, TypeScript, Vitest), project layout,
       the CHIP-8 machine spec and font, and CI.
-- [ ] Phase 1 - CPU state: memory, registers, stack, timers and display buffer,
+- [x] Phase 1 - CPU state: memory, registers, stack, timers and display buffer,
       with ROM loading and reset.
 - [ ] Phase 2 - Instruction cycle: fetch/decode and the core opcodes, including
       the DXYN sprite-draw instruction.
