@@ -8,7 +8,7 @@ through a pull request.
       the CHIP-8 machine spec and font, and CI.
 - [x] Phase 1 - CPU state: memory, registers, stack, timers and display buffer,
       with ROM loading and reset.
-- [ ] Phase 2 - Instruction cycle: fetch/decode and the core opcodes, including
+- [x] Phase 2 - Instruction cycle: fetch/decode and the core opcodes, including
       the DXYN sprite-draw instruction.
 - [ ] Phase 3 - Full instruction set: arithmetic/logic, skips, timers, input and
       the FX group, with per-opcode tests.
