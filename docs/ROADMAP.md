@@ -10,7 +10,7 @@ through a pull request.
       with ROM loading and reset.
 - [x] Phase 2 - Instruction cycle: fetch/decode and the core opcodes, including
       the DXYN sprite-draw instruction.
-- [ ] Phase 3 - Full instruction set: arithmetic/logic, skips, timers, input and
+- [x] Phase 3 - Full instruction set: arithmetic/logic, skips, timers, input and
       the FX group, with per-opcode tests.
 - [ ] Phase 4 - Display and timing: canvas renderer, 60 Hz timers and the run loop.
 - [ ] Phase 5 - Input and sound: keypad mapping and a beep via the Web Audio API.
