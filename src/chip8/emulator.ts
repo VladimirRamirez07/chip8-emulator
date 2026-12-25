@@ -1,18 +1,22 @@
-// The emulator run loop: ties the CPU to a renderer and drives them in real time.
-// Each animation frame runs a fixed number of CPU cycles, ticks the 60 Hz timers
-// once, and renders. The loop logic (tick) is separated from requestAnimationFrame
-// so it can be tested without a browser.
+// The emulator run loop: ties the CPU to a renderer (and optional sound) and
+// drives them in real time. Each animation frame runs a fixed number of CPU
+// cycles, ticks the 60 Hz timers once, updates sound and renders. The loop logic
+// (tick) is separated from requestAnimationFrame so it can be tested headlessly.
 import { Cpu } from './cpu';
 import type { Renderer } from './display';
+import type { Sound } from './sound';
 
 export interface EmulatorOptions {
   /** CPU instructions executed per rendered frame (~60 fps). Default 10. */
   cyclesPerFrame?: number;
+  /** Optional sound output; a beep plays while the sound timer is non-zero. */
+  sound?: Sound;
 }
 
 export class Emulator {
   readonly cpu: Cpu;
   private readonly renderer: Renderer;
+  private readonly sound: Sound | null;
   private readonly cyclesPerFrame: number;
   private rafId: number | null = null;
   private running = false;
@@ -20,6 +24,7 @@ export class Emulator {
   constructor(cpu: Cpu, renderer: Renderer, options: EmulatorOptions = {}) {
     this.cpu = cpu;
     this.renderer = renderer;
+    this.sound = options.sound ?? null;
     this.cyclesPerFrame = options.cyclesPerFrame ?? 10;
   }
 
@@ -27,16 +32,16 @@ export class Emulator {
     return this.running;
   }
 
-  /** Advances the machine by one frame: run cycles, tick timers, render. */
+  /** Advances the machine by one frame: run cycles, tick timers, update sound, render. */
   tick(): void {
     for (let c = 0; c < this.cyclesPerFrame; c++) {
       this.cpu.step();
     }
     this.cpu.decrementTimers();
+    this.sound?.setPlaying(this.cpu.soundTimer > 0);
     this.renderer.render(this.cpu.display);
   }
 
-  /** Starts the real-time loop. */
   start(): void {
     if (this.running) {
       return;
@@ -52,12 +57,12 @@ export class Emulator {
     this.rafId = requestAnimationFrame(loop);
   }
 
-  /** Stops the real-time loop. */
   stop(): void {
     this.running = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.sound?.setPlaying(false);
   }
 }
