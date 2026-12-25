@@ -1,7 +1,6 @@
 # chip8-emulator
 
 [![CI](https://github.com/VladimirRamirez07/chip8-emulator/actions/workflows/ci.yml/badge.svg)](https://github.com/VladimirRamirez07/chip8-emulator/actions/workflows/ci.yml)
-[![Deploy](https://github.com/VladimirRamirez07/chip8-emulator/actions/workflows/deploy.yml/badge.svg)](https://github.com/VladimirRamirez07/chip8-emulator/actions/workflows/deploy.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
@@ -15,8 +14,6 @@ landed as its own tested pull request with continuous integration, documented
 phase by phase. It is the second in a series of computational-science / systems
 projects after a CPU ray tracer, moving into low-level emulation: how a small
 computer fetches, decodes and executes instructions.
-
-**Live demo:** https://vladimirramirez07.github.io/chip8-emulator/
 
 ![CHIP-8 emulator UI](docs/images/ui.png)
 
@@ -102,8 +99,7 @@ CHIP-8 ROMs are widely available, for example the open-source CHIP-8 test suite
     npm run typecheck # strict type checking
 
 Every push and pull request runs formatting checks, type checking, the test
-suite and a build through GitHub Actions. Pushes to `main` are deployed to
-GitHub Pages.
+suite and a build through GitHub Actions.
 
 ## License
 
