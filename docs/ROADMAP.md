@@ -14,6 +14,6 @@ through a pull request.
       the FX group, with per-opcode tests.
 - [x] Phase 4 - Display and timing: canvas renderer, 60 Hz timers and the run loop.
 - [x] Phase 5 - Input and sound: keypad mapping and a beep via the Web Audio API.
-- [ ] Phase 6 - UI: ROM loading, and pause / reset / speed controls.
+- [x] Phase 6 - UI: ROM loading, and pause / reset / speed controls.
 - [ ] Phase 7 - Polish and deploy: tuned UI, GitHub Pages deployment and a README
       gallery with a live demo link.

@@ -17,7 +17,7 @@ export class Emulator {
   readonly cpu: Cpu;
   private readonly renderer: Renderer;
   private readonly sound: Sound | null;
-  private readonly cyclesPerFrame: number;
+  private cyclesPerFrame: number;
   private rafId: number | null = null;
   private running = false;
 
@@ -25,11 +25,25 @@ export class Emulator {
     this.cpu = cpu;
     this.renderer = renderer;
     this.sound = options.sound ?? null;
-    this.cyclesPerFrame = options.cyclesPerFrame ?? 10;
+    this.cyclesPerFrame = Math.max(1, options.cyclesPerFrame ?? 10);
   }
 
   get isRunning(): boolean {
     return this.running;
+  }
+
+  get speed(): number {
+    return this.cyclesPerFrame;
+  }
+
+  /** Sets how many CPU cycles run per frame (clamped to at least 1). */
+  setCyclesPerFrame(cycles: number): void {
+    this.cyclesPerFrame = Math.max(1, Math.floor(cycles));
+  }
+
+  /** Renders the current framebuffer once, without advancing the CPU. */
+  renderFrame(): void {
+    this.renderer.render(this.cpu.display);
   }
 
   /** Advances the machine by one frame: run cycles, tick timers, update sound, render. */

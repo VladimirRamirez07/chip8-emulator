@@ -6,11 +6,37 @@
     <title>CHIP-8 Emulator</title>
   </head>
   <body>
-    <main>
-      <h1>CHIP-8 Emulator</h1>
-      <canvas id="screen"></canvas>
-      <p id="controls">Move the sprite with W, A, S, D.</p>
-    </main>
+    <div class="app">
+      <h1 class="app__title">CHIP-8 Emulator</h1>
+      <p class="app__subtitle">A CHIP-8 virtual machine running in the browser.</p>
+
+      <div class="screen-frame">
+        <canvas id="screen"></canvas>
+      </div>
+
+      <div class="controls">
+        <label class="file-label">
+          Load ROM
+          <input type="file" id="rom-input" accept=".ch8,.rom,application/octet-stream" />
+        </label>
+        <button class="btn" id="pause-btn" type="button">Pause</button>
+        <button class="btn" id="reset-btn" type="button">Reset</button>
+        <span class="speed">
+          Speed
+          <input type="range" id="speed-input" min="1" max="40" value="20" />
+        </span>
+      </div>
+
+      <p class="status" id="status">Running the built-in demo.</p>
+
+      <p class="hint">
+        Keypad:
+        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd
+        ><kbd>R</kbd> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> <kbd>Z</kbd><kbd>X</kbd
+        ><kbd>C</kbd><kbd>V</kbd>. Drag a ROM file onto the screen to load it. Built-in demo moves
+        with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>.
+      </p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
